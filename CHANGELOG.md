@@ -19,6 +19,7 @@ A rewrite of the whole extension, focused on a calmer practice flow and on corre
 - **The daily review cap is now per day.** Reviews already done today count toward it; first attempts at new problems do not. When the cap is used up, the overview says how many problems are still due and offers to keep going.
 
 ### Added
+- **C++ syntax highlighting** for code blocks marked `language-cpp`, next to the existing Python highlighting. The content repo now writes all code in C++. Template brackets, function definitions, preprocessor lines and raw strings are recognised; a variable built with `(…)`, as in `vector<int> dp(n);`, is not mistaken for a function.
 - **Keyboard shortcuts:**
   - `Alt+Shift+L` toggles the panel and `Alt+Shift+K` opens the popup.
   - Inside the card: `E`/`H`/`A` open the tabs, `←`/`→` move between hints, `1`–`5` pick a score, `Enter` submits, `Z` undoes and `S` skips.

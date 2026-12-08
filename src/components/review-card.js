@@ -27,7 +27,7 @@
 import { CARD_CSS } from './review-card.css.js';
 import { ICONS } from './icons.js';
 import { sanitizeHtml } from '../lib/sanitize.js';
-import { highlightPython } from '../lib/highlight.js';
+import { highlighterFor } from '../lib/highlight.js';
 import { autoScore, scoreDescription, scoreLabel } from '../lib/auto-score.js';
 import { countTrailingGoodStreak, isValidScore, previewIntervals } from '../lib/scheduler.js';
 import { daysBetween, formatMonthDay, relativeDay, todayDateString } from '../lib/dates.js';
@@ -605,8 +605,9 @@ export class ReviewCard {
   _enhanceCode(container) {
     for (const pre of container.querySelectorAll('pre')) {
       const code = pre.querySelector('code') || pre;
-      const lang = (/\blanguage-([\w-]+)/.exec(code.getAttribute('class') || '') || [])[1] || '';
-      if (/^py(?:thon)?3?$/i.test(lang)) code.innerHTML = highlightPython(code.textContent);
+      const lang = (/\blanguage-([\w+#-]+)/.exec(code.getAttribute('class') || '') || [])[1] || '';
+      const highlight = highlighterFor(lang);
+      if (highlight) code.innerHTML = highlight(code.textContent);
       const wrap = this.doc.createElement('div');
       wrap.className = 'code-block';
       pre.before(wrap);
