@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "slug": "two-sum",
+  "metadata": {
+    "leetcode_id": 1,
+    "title_en": "Two Sum",
+    "title_zh": "兩數之和",
+    "leetcode_url": "https://leetcode.com/problems/two-sum/",
+    "pattern": ["hash-map", "array"],
+    "difficulty": "easy",
+    "generated_at": "2026-01-01T00:00:00Z",
+    "generated_by": "fixture"
+  },
+  "explanation_html": "<div class=\"lc-section\"><h3>題目在問什麼</h3><p>給一個整數陣列 <code>nums</code> 和目標值 <code>target</code>，找出<strong>兩個不同位置</strong>的數字，使它們相加等於 <code>target</code>，回傳這兩個索引。</p><ul><li>保證恰好有一組答案</li><li>同一個元素不能用兩次</li></ul></div><div class=\"lc-section\"><h3>例子</h3><table><thead><tr><th>nums</th><th>target</th><th>答案</th></tr></thead><tbody><tr><td><code>[2,7,11,15]</code></td><td>9</td><td><code>[0,1]</code></td></tr><tr><td><code>[3,2,4]</code></td><td>6</td><td><code>[1,2]</code></td></tr></tbody></table><svg viewBox=\"0 0 320 70\" width=\"320\" height=\"70\" role=\"img\" aria-label=\"2 加 7 等於 9\"><defs><marker id=\"arr\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 0 L10 5 L0 10 z\" fill=\"currentColor\"/></marker></defs><rect x=\"10\" y=\"10\" width=\"50\" height=\"40\" rx=\"6\" fill=\"none\" stroke=\"currentColor\"/><text x=\"35\" y=\"36\" text-anchor=\"middle\" fill=\"currentColor\">2</text><rect x=\"70\" y=\"10\" width=\"50\" height=\"40\" rx=\"6\" fill=\"none\" stroke=\"currentColor\"/><text x=\"95\" y=\"36\" text-anchor=\"middle\" fill=\"currentColor\">7</text><line x1=\"130\" y1=\"30\" x2=\"200\" y2=\"30\" stroke=\"currentColor\" marker-end=\"url(#arr)\"/><text x=\"240\" y=\"36\" text-anchor=\"middle\" fill=\"currentColor\">9</text></svg><p style=\"color: var(--lc-primary)\">提示：先想想暴力法的時間複雜度。</p></div>",
+  "hints_html": [
+    "<p>暴力法是兩層迴圈檢查每一對數字，需要 <code>O(n²)</code>。能不能少掉一層？</p>",
+    "<p>對每個 <code>x</code>，你真正要找的是 <code>target - x</code> 有沒有出現過。</p>",
+    "<p>用雜湊表記錄「值 → 索引」，一邊掃描一邊查詢，就能在 <code>O(1)</code> 找到配對。</p>"
+  ],
+  "solution_html": "<div class=\"lc-section\"><h3>思路</h3><p>從左到右掃描，對每個數字先查雜湊表中是否已有 <code>target - x</code>；有就回傳答案，沒有就把自己存進去。先查再存，保證不會用到同一個元素兩次。</p><pre><code class=\"language-python\">class Solution:\n    def twoSum(self, nums: list[int], target: int) -> list[int]:\n        seen = {}  # 值 -> 索引\n        for i, x in enumerate(nums):\n            if target - x in seen:\n                return [seen[target - x], i]\n            seen[x] = i\n        return []\n</code></pre></div><div class=\"lc-section\"><h3>複雜度</h3><ul><li>時間：<code>O(n)</code>，每個元素只看一次</li><li>空間：<code>O(n)</code>，雜湊表最多存 n 個元素</li></ul></div>",
+  "related_slugs": ["3sum", "two-sum-ii-input-array-is-sorted", "4sum"]
+}

@@ -2,65 +2,101 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
   push:
-    branches-ignore: [main]
+    branches-ignore: [main] # main is built by release.yml, which reuses this workflow
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      version:
+        description: Extension version from manifest.json
+        value: ${{ jobs.verify.outputs.version }}
+      zip_name:
+        description: File name of the packaged zip
+        value: ${{ jobs.verify.outputs.zip_name }}
+      zip_sha256:
+        description: SHA-256 of the packaged zip
+        value: ${{ jobs.verify.outputs.zip_sha256 }}
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Unit tests
+  verify:
+    name: Test, check & package
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      zip_name: ${{ steps.meta.outputs.zip_name }}
+      zip_sha256: ${{ steps.meta.outputs.zip_sha256 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Run tests
-        run: node --test test/scheduler.test.mjs test/auto-score.test.mjs
+      - uses: actions/checkout@v7
 
-  syntax:
-    name: JS syntax check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
-      - name: Verify all source files parse as ES modules
+          node-version: 24
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Static checks (manifest, pages, imports, CSP)
+        run: npm run check
+
+      - name: Syntax check
         shell: bash
         run: |
-          set -e
-          fail=0
-          for f in $(find src -name "*.js"); do
-            if ! node --check "$f" 2>/dev/null; then
-              echo "::error file=$f::syntax error"
-              node --check "$f" || true
-              fail=1
-            fi
+          set -euo pipefail
+          find src scripts test \( -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -n1 node --check
+
+      - name: Build
+        run: npm run build
+
+      - name: Build is reproducible
+        shell: bash
+        run: |
+          set -euo pipefail
+          first=$(sha256sum dist/*.zip | cut -d' ' -f1)
+          npm run build > /dev/null
+          second=$(sha256sum dist/*.zip | cut -d' ' -f1)
+          if [ "$first" != "$second" ]; then
+            echo "::error::two builds of the same commit produced different zips"
+            exit 1
+          fi
+
+      - name: Smoke-test the zip
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip=$(ls dist/*.zip)
+          unzip -tq "$zip"
+          # Extract like Explorer/Finder do: into a folder named after the zip.
+          out="_smoke/$(basename "$zip" .zip)"
+          rm -rf _smoke && mkdir -p "$out"
+          unzip -oq "$zip" -d "$out" < /dev/null
+          for f in manifest.json icons/icon128.png src/background.js src/content/loader.js \
+                   src/content/main.js src/components/review-card.js src/dashboard/popup.html; do
+            test -f "$out/$f" || { echo "::error::$f is missing from the zip"; exit 1; }
           done
-          if [ "$fail" -ne 0 ]; then exit 1; fi
-          echo "All JS files parse OK."
+          for d in test scripts docs .github node_modules leetcode-coach-extension; do
+            if [ -e "$out/$d" ]; then echo "::error::$d should not be in the zip"; exit 1; fi
+          done
+          echo "manifest.json sits at the root of $out/"
 
-  build-check:
-    name: Build smoke
-    runs-on: ubuntu-latest
-    needs: [test, syntax]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: node scripts/generate-icons.mjs
-      - run: node scripts/build.mjs
-      - name: Verify zip layout
+      - name: Collect metadata
+        id: meta
         shell: bash
         run: |
-          set -e
-          ZIP=$(ls dist/*.zip)
-          unzip -l "$ZIP"
-          unzip -t "$ZIP" > /dev/null
-          echo "Zip is valid."
+          set -euo pipefail
+          {
+            echo "version=$(node -p "require('./dist/release.json').version")"
+            echo "zip_name=$(node -p "require('./dist/release.json').zip_filename")"
+            echo "zip_sha256=$(node -p "require('./dist/release.json').zip_sha256")"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-zip
+          path: |
+            dist/*.zip
+            dist/release.json
+          if-no-files-found: error
+          retention-days: 30

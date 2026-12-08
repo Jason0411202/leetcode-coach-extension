@@ -1,153 +1,58 @@
-:root {
-  --lc-primary: #5b8def;
-  --lc-success: #3fb950;
-  --lc-warning: #d29922;
-  --lc-danger: #f85149;
-  --lc-bg: #ffffff;
-  --lc-surface: #f6f8fa;
-  --lc-text: #1f2328;
-  --lc-border: #d0d7de;
-  --lc-muted: #6e7781;
+/* Review session page. Builds on common.css. */
+
+.review { max-width: 800px; margin: 0 auto; padding: 18px 20px 40px; }
+
+/* ---------- session progress ---------- */
+.session-bar { margin-bottom: 14px; }
+.session-top { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.session-mode { font-weight: 700; }
+.session-pos { font-weight: 700; color: var(--lc-primary); }
+.session-stats { flex: 1; font-size: 12px; color: var(--lc-muted); }
+.session-progress { height: 6px; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.session-progress i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--lc-primary); transition: width .3s ease; }
+
+/* ---------- card ---------- */
+.card-host {
+  height: clamp(480px, calc(100vh - 190px), 920px);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06), 0 8px 24px rgba(0, 0, 0, .06);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --lc-bg: #0d1117;
-    --lc-surface: #161b22;
-    --lc-text: #e6edf3;
-    --lc-border: #30363d;
-    --lc-muted: #7d8590;
-  }
-}
-
-* { box-sizing: border-box; }
-
-html, body {
-  margin: 0;
-  padding: 0;
-  background: var(--lc-bg);
+.kbd-help { margin-top: 12px; text-align: center; font-size: 12px; color: var(--lc-muted); line-height: 2; }
+kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border: 1px solid var(--lc-border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--card-bg);
   color: var(--lc-text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
-  min-height: 100vh;
 }
 
-.rm-header {
+/* ---------- summary / empty ---------- */
+.result { margin-top: 24px; padding: 32px 28px; }
+.result-head { text-align: center; }
+.result-head .art { font-size: 48px; line-height: 1; margin-bottom: 12px; }
+.result-head h1 { font-size: 22px; margin-bottom: 6px; }
+.result-head p { max-width: 36em; margin: 0 auto; line-height: 1.7; }
+.btn-row.center { justify-content: center; margin-top: 24px; }
+.result-list { list-style: none; margin: 24px auto 0; padding: 0; max-width: 560px; border-top: 1px solid var(--lc-border); }
+.result-list li {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "title score" "next next";
+  gap: 2px 12px;
   align-items: center;
-  gap: 16px;
-  padding: 14px 24px;
+  padding: 10px 4px;
   border-bottom: 1px solid var(--lc-border);
-  background: var(--lc-surface);
-  position: sticky;
-  top: 0;
-  z-index: 100;
 }
+.r-title { grid-area: title; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-list .score-chip { grid-area: score; }
+.r-next { grid-area: next; }
+.r-next .badge { height: 18px; font-size: 11px; padding: 0 6px; }
 
-.rm-progress {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--lc-text);
-}
-
-.rm-progress-bar {
-  height: 6px;
-  background: var(--lc-border);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.rm-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--lc-primary), var(--lc-success));
-  width: 0%;
-  transition: width 0.3s ease;
-}
-
-.rm-exit {
-  background: none;
-  border: 1px solid var(--lc-border);
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-  color: var(--lc-text);
-  font-size: 14px;
-}
-.rm-exit:hover { background: var(--lc-bg); border-color: var(--lc-danger); color: var(--lc-danger); }
-
-.rm-main {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 32px 20px;
-}
-
-#card-slot {
-  margin-bottom: 24px;
-  /* Reserve a stable height so swapping cards / changing content
-     doesn't shift the page layout */
-  min-height: min(640px, calc(100vh - 200px));
-  display: flex;
-}
-
-#card-slot review-card {
-  width: 100%;
-  max-width: 100%;
-  flex: 1 1 auto;
-}
-
-.rm-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.btn-primary {
-  padding: 12px 24px;
-  background: var(--lc-primary);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 700;
-}
-.btn-primary:hover { filter: brightness(1.08); }
-
-.btn-secondary {
-  padding: 10px 18px;
-  background: var(--lc-surface);
-  color: var(--lc-text);
-  border: 1px solid var(--lc-border);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-}
-.btn-secondary:hover { background: var(--lc-bg); border-color: var(--lc-primary); }
-
-.rm-finished {
-  max-width: 480px;
-  margin: 80px auto;
-  text-align: center;
-  padding: 48px 24px;
-  background: var(--lc-surface);
-  border: 1px solid var(--lc-border);
-  border-radius: 16px;
-}
-.finished-art {
-  font-size: 72px;
-  margin-bottom: 16px;
-}
-.rm-finished h2 {
-  margin: 0 0 8px;
-  font-size: 24px;
-}
-.rm-finished p {
-  margin: 8px 0;
-  color: var(--lc-muted);
-  font-size: 15px;
-}
-.finished-streak {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--lc-success);
+@media (max-width: 600px) {
+  .review { padding: 12px 10px 32px; }
+  .card-host { height: calc(100vh - 150px); min-height: 440px; }
+  .kbd-help { display: none; }
 }

@@ -74,3 +74,12 @@ test('scoreLabel maps 1-5 to labels', () => {
   assert.equal(scoreLabel(5), '熟練');
   assert.equal(scoreLabel(0), '');
 });
+
+test('every score has a label and a description', async () => {
+  const { SCORE_DESCRIPTIONS, scoreDescription } = await import('../src/lib/auto-score.js');
+  for (let s = 1; s <= 5; s++) {
+    assert.ok(scoreLabel(s).length > 0);
+    assert.ok(scoreDescription(s).length > 0);
+    assert.equal(scoreDescription(s), SCORE_DESCRIPTIONS[s]);
+  }
+});

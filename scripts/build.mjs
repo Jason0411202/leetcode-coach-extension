@@ -1,164 +1,87 @@
 #!/usr/bin/env node
 /**
- * Build a clean dist/ directory containing exactly what Chrome needs to
- * load the extension as an unpacked dir, and produce a zip artifact.
+ * Build dist/leetcode-coach-extension/ (load it via chrome://extensions →
+ * "Load unpacked") and a reproducible zip for releases.
  *
- * Layout in dist/leetcode-coach-extension/:
- *   manifest.json
- *   icons/icon{16,48,128}.png
- *   src/{components,content,dashboard,lib,background.js}
+ *   node scripts/build.mjs            unpacked dir + dist/leetcode-coach-extension-v<version>.zip
+ *   node scripts/build.mjs --no-zip   unpacked dir only
  *
- * Excluded: test/, scripts/, docs/, *.md, .git/, node_modules/, .github/
- *
- * Usage:
- *   node scripts/build.mjs              # writes dist/ + dist/leetcode-coach-extension-<version>.zip
- *   node scripts/build.mjs --no-zip     # only the unpacked dir
+ * Runs scripts/check.mjs first. The zip is byte-for-byte reproducible:
+ * entries are sorted and every timestamp is SOURCE_DATE_EPOCH (or a fixed
+ * date), so the same commit always yields the same sha256.
  */
-import { mkdirSync, rmSync, copyFileSync, readFileSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
-import { join, dirname, relative, sep } from 'node:path';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateRawSync, constants } from 'node:zlib';
+import { constants, deflateRawSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { runChecks } from './check.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(__dirname, '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 const PKG_NAME = 'leetcode-coach-extension';
 const PKG_DIR = join(DIST, PKG_NAME);
+const INCLUDE = ['manifest.json', 'icons', 'src'];
+const IGNORE = /(^|[\\/])(\.DS_Store|Thumbs\.db|desktop\.ini)$/i;
+const noZip = process.argv.includes('--no-zip');
 
-const args = new Set(process.argv.slice(2));
-const noZip = args.has('--no-zip');
+const log = msg => console.log(`[build] ${msg}`);
 
-const INCLUDE = [
-  'manifest.json',
-  'icons',
-  'src'
-];
-
-const EXCLUDE_PATTERNS = [
-  /(^|[\\/])\.git([\\/]|$)/,
-  /(^|[\\/])node_modules([\\/]|$)/,
-  /(^|[\\/])dist([\\/]|$)/,
-  /(^|[\\/])test([\\/]|$)/,
-  /(^|[\\/])scripts([\\/]|$)/,
-  /(^|[\\/])docs([\\/]|$)/,
-  /(^|[\\/])\.github([\\/]|$)/,
-  /\.md$/i,
-  /^LICENSE$/i,
-  /\.DS_Store$/,
-  /Thumbs\.db$/i
-];
-
-function shouldExclude(rel) {
-  return EXCLUDE_PATTERNS.some(re => re.test(rel));
+const problems = runChecks(ROOT);
+if (problems.length) {
+  console.error(`[build] static checks failed:`);
+  for (const p of problems) console.error(`  ✗ ${p}`);
+  process.exit(1);
 }
 
-function* walk(dir, base = dir) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    const rel = relative(base, full);
-    if (shouldExclude(rel)) continue;
-    const st = statSync(full);
-    if (st.isDirectory()) yield* walk(full, base);
-    else yield { full, rel };
-  }
-}
-
-function ensureDir(p) {
-  mkdirSync(p, { recursive: true });
-}
-
-function copyTree(src, dest) {
-  if (!existsSync(src)) {
-    throw new Error(`Source not found: ${src}`);
-  }
-  const st = statSync(src);
-  if (st.isFile()) {
-    ensureDir(dirname(dest));
-    copyFileSync(src, dest);
-    return 1;
-  }
-  let count = 0;
-  for (const { full, rel } of walk(src)) {
-    const out = join(dest, rel);
-    ensureDir(dirname(out));
-    copyFileSync(full, out);
-    count++;
-  }
-  return count;
-}
-
-function pad(s, n) { return s.padEnd(n); }
-
-function log(msg) { console.log(`[build] ${msg}`); }
-
-// ---- Step 1: Clean dist/ ---------------------------------------------------
-log('Cleaning dist/');
-rmSync(DIST, { recursive: true, force: true });
-ensureDir(PKG_DIR);
-
-// ---- Step 2: Validate manifest ---------------------------------------------
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
 const VERSION = manifest.version;
-if (!/^\d+\.\d+\.\d+(\.\d+)?$/.test(VERSION)) {
-  console.error(`[build] Invalid manifest.version: "${VERSION}"`);
-  process.exit(1);
-}
 log(`Building ${PKG_NAME} v${VERSION}`);
 
-// Validate referenced files exist
-const referenced = [
-  manifest.background?.service_worker,
-  ...(manifest.content_scripts || []).flatMap(cs => [...(cs.js || []), ...(cs.css || [])]),
-  manifest.action?.default_popup,
-  ...Object.values(manifest.action?.default_icon || {}),
-  ...Object.values(manifest.icons || {})
-].filter(Boolean);
+rmSync(DIST, { recursive: true, force: true });
+mkdirSync(PKG_DIR, { recursive: true });
 
-const missing = referenced.filter(p => !existsSync(join(ROOT, p)));
-if (missing.length) {
-  console.error('[build] Missing files referenced by manifest.json:');
-  missing.forEach(m => console.error(`   - ${m}`));
-  process.exit(1);
+function listFiles(dir) {
+  const out = [];
+  for (const name of readdirSync(dir).sort()) {
+    const full = join(dir, name);
+    if (IGNORE.test(full)) continue;
+    if (statSync(full).isDirectory()) out.push(...listFiles(full));
+    else out.push(full);
+  }
+  return out;
 }
 
-// ---- Step 3: Copy files ----------------------------------------------------
-let totalFiles = 0;
+const files = [];
 for (const item of INCLUDE) {
   const src = join(ROOT, item);
-  const dest = join(PKG_DIR, item);
-  const n = copyTree(src, dest);
-  log(`Copied ${pad(item, 20)} ${n} file(s)`);
-  totalFiles += n;
+  const list = statSync(src).isDirectory() ? listFiles(src) : [src];
+  for (const full of list) {
+    const rel = relative(ROOT, full).split(sep).join('/');
+    const out = join(PKG_DIR, rel);
+    mkdirSync(dirname(out), { recursive: true });
+    copyFileSync(full, out);
+    files.push({ rel, data: readFileSync(full) });
+  }
 }
-
-// ---- Step 4: Compute size & checksum --------------------------------------
-let totalBytes = 0;
-const allFiles = [];
-for (const { full, rel } of walk(PKG_DIR)) {
-  const data = readFileSync(full);
-  totalBytes += data.length;
-  allFiles.push({ rel: rel.split(sep).join('/'), data, mtime: statSync(full).mtime });
-}
-log(`Total: ${totalFiles} files, ${(totalBytes / 1024).toFixed(1)} KB unpacked`);
+const unpacked = files.reduce((n, f) => n + f.data.length, 0);
+log(`Copied ${files.length} files (${(unpacked / 1024).toFixed(1)} KB)`);
 
 if (noZip) {
-  log(`Done. Unpacked extension at: ${PKG_DIR}`);
+  log(`Done → ${relative(ROOT, PKG_DIR)}`);
   process.exit(0);
 }
 
-// ---- Step 5: Build ZIP (no external deps) ---------------------------------
-const zipName = `${PKG_NAME}-v${VERSION}.zip`;
-const zipPath = join(DIST, zipName);
+// ---------------------------------------------------------------- zip
 
 const CRC_TABLE = (() => {
-  const t = new Uint32Array(256);
+  const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
     let c = n;
-    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
-    t[n] = c >>> 0;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
   }
-  return t;
+  return table;
 })();
 
 function crc32(buf) {
@@ -167,120 +90,86 @@ function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function dosTime(d) {
-  const t = ((d.getHours() & 0x1f) << 11) | ((d.getMinutes() & 0x3f) << 5) | ((Math.floor(d.getSeconds() / 2)) & 0x1f);
-  const date = (((d.getFullYear() - 1980) & 0x7f) << 9) | (((d.getMonth() + 1) & 0x0f) << 5) | (d.getDate() & 0x1f);
-  return { dosTime: t, dosDate: date };
+/** A fixed timestamp keeps the archive reproducible. */
+function zipTimestamp() {
+  const epoch = Number(process.env.SOURCE_DATE_EPOCH);
+  const d = Number.isFinite(epoch) && epoch > 315532800 ? new Date(epoch * 1000) : new Date(Date.UTC(2024, 0, 1));
+  return {
+    time: (d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | Math.floor(d.getUTCSeconds() / 2),
+    date: ((d.getUTCFullYear() - 1980) << 9) | ((d.getUTCMonth() + 1) << 5) | d.getUTCDate()
+  };
 }
 
-function zipFiles(entries) {
-  const localChunks = [];
+function buildZip(entries) {
+  const { time, date } = zipTimestamp();
+  const chunks = [];
   const central = [];
   let offset = 0;
-
-  for (const entry of entries) {
-    const nameBuf = Buffer.from(entry.rel, 'utf8');
-    const data = entry.data;
-    const compressed = deflateRawSync(data, { level: constants.Z_BEST_COMPRESSION });
-    const useCompression = compressed.length < data.length;
-    const stored = useCompression ? compressed : data;
-    const method = useCompression ? 8 : 0;
+  for (const { rel, data } of entries) {
+    const name = Buffer.from(rel, 'utf8');
+    const deflated = deflateRawSync(data, { level: constants.Z_BEST_COMPRESSION });
+    const compress = deflated.length < data.length;
+    const body = compress ? deflated : data;
+    const method = compress ? 8 : 0;
     const crc = crc32(data);
-    const { dosTime: dt, dosDate: dd } = dosTime(entry.mtime);
 
-    // Local file header
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);          // version needed
-    local.writeUInt16LE(0x0800, 6);      // flag: UTF-8 names
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6); // UTF-8 names
     local.writeUInt16LE(method, 8);
-    local.writeUInt16LE(dt, 10);
-    local.writeUInt16LE(dd, 12);
+    local.writeUInt16LE(time, 10);
+    local.writeUInt16LE(date, 12);
     local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(stored.length, 18);
+    local.writeUInt32LE(body.length, 18);
     local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(nameBuf.length, 26);
+    local.writeUInt16LE(name.length, 26);
     local.writeUInt16LE(0, 28);
-    localChunks.push(local, nameBuf, stored);
+    chunks.push(local, name, body);
 
-    const localSize = local.length + nameBuf.length + stored.length;
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(method, 10);
+    entry.writeUInt16LE(time, 12);
+    entry.writeUInt16LE(date, 14);
+    entry.writeUInt32LE(crc, 16);
+    entry.writeUInt32LE(body.length, 20);
+    entry.writeUInt32LE(data.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    central.push(entry, name);
 
-    // Central directory entry
-    const c = Buffer.alloc(46);
-    c.writeUInt32LE(0x02014b50, 0);
-    c.writeUInt16LE(20, 4);              // version made by
-    c.writeUInt16LE(20, 6);              // version needed
-    c.writeUInt16LE(0x0800, 8);          // flag: UTF-8
-    c.writeUInt16LE(method, 10);
-    c.writeUInt16LE(dt, 12);
-    c.writeUInt16LE(dd, 14);
-    c.writeUInt32LE(crc, 16);
-    c.writeUInt32LE(stored.length, 20);
-    c.writeUInt32LE(data.length, 24);
-    c.writeUInt16LE(nameBuf.length, 28);
-    c.writeUInt16LE(0, 30);              // extra field len
-    c.writeUInt16LE(0, 32);              // comment len
-    c.writeUInt16LE(0, 34);              // disk number
-    c.writeUInt16LE(0, 36);              // internal attrs
-    c.writeUInt32LE(0, 38);              // external attrs
-    c.writeUInt32LE(offset, 42);         // offset of local header
-    central.push(c, nameBuf);
-
-    offset += localSize;
+    offset += local.length + name.length + body.length;
   }
-
-  const cdStart = offset;
-  const cdBuf = Buffer.concat(central);
-  const cdSize = cdBuf.length;
-
-  // End-of-central-directory
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(0, 4);              // disk
-  eocd.writeUInt16LE(0, 6);              // start disk
-  eocd.writeUInt16LE(entries.length, 8);
-  eocd.writeUInt16LE(entries.length, 10);
-  eocd.writeUInt32LE(cdSize, 12);
-  eocd.writeUInt32LE(cdStart, 16);
-  eocd.writeUInt16LE(0, 20);             // comment len
-
-  return Buffer.concat([...localChunks, cdBuf, eocd]);
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...chunks, directory, end]);
 }
 
-// Sort entries deterministically for reproducible builds
-allFiles.sort((a, b) => a.rel.localeCompare(b.rel));
-// Files live at the zip root (NOT nested under a folder).
-// Reason: Windows Explorer and macOS Finder auto-create a wrapper folder
-// named after the zip when extracting (e.g. "leetcode-coach-extension-v0.1.0/"),
-// so the user ends up with that folder containing manifest.json directly —
-// ready to load via Chrome's "Load unpacked".
-// If we also nested inside the zip, users would get
-//   Downloads/leetcode-coach-extension-v0.1.0/leetcode-coach-extension/manifest.json
-// and Chrome (pointed at the outer folder) would say "manifest file is missing".
-const zipEntries = allFiles.map(f => ({
-  rel: f.rel,
-  data: f.data,
-  mtime: f.mtime
-}));
-
-const zipBuffer = zipFiles(zipEntries);
-writeFileSync(zipPath, zipBuffer);
-const sha256 = createHash('sha256').update(zipBuffer).digest('hex');
-
-log(`✓ Wrote ${zipName} (${(zipBuffer.length / 1024).toFixed(1)} KB)`);
-log(`  sha256: ${sha256}`);
-log(`Done.`);
-
-// Emit a small metadata file alongside the zip
-const meta = {
+// Files sit at the zip root: extracting creates one folder that contains
+// manifest.json directly, ready for "Load unpacked".
+const sorted = [...files].sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+const zip = buildZip(sorted);
+const zipName = `${PKG_NAME}-v${VERSION}.zip`;
+writeFileSync(join(DIST, zipName), zip);
+const sha256 = createHash('sha256').update(zip).digest('hex');
+writeFileSync(join(DIST, 'release.json'), `${JSON.stringify({
   name: PKG_NAME,
   version: VERSION,
-  built_at: new Date().toISOString(),
   zip_filename: zipName,
-  zip_size_bytes: zipBuffer.length,
+  zip_size_bytes: zip.length,
   zip_sha256: sha256,
-  total_files: allFiles.length,
-  unpacked_size_bytes: totalBytes
-};
-writeFileSync(join(DIST, 'release.json'), JSON.stringify(meta, null, 2));
-log(`  metadata: dist/release.json`);
+  total_files: files.length,
+  unpacked_size_bytes: unpacked
+}, null, 2)}\n`);
+
+log(`✓ ${zipName} (${(zip.length / 1024).toFixed(1)} KB)`);
+log(`  sha256 ${sha256}`);

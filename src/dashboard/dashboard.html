@@ -2,67 +2,88 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <title>LeetCode Coach</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>總覽 — LeetCode Coach</title>
+  <script src="theme-init.js"></script>
+  <link rel="stylesheet" href="common.css">
   <link rel="stylesheet" href="dashboard.css">
 </head>
-<body>
-  <main class="dash">
-    <header class="dash-header">
-      <h1>📚 LeetCode Coach</h1>
-      <button id="settings-btn" class="icon-btn" title="設定">⚙️</button>
-    </header>
+<body data-mode="page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v14H6.5A2.5 2.5 0 0 0 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H19v-5"/><path d="m9.5 7.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.3 1.3.4-2.6L5.7 10.3l2.6-.4z"/></svg>LeetCode Coach</a>
+      <nav class="nav" aria-label="主要頁面">
+        <a href="dashboard.html" aria-current="page">總覽</a>
+        <a href="review-mode.html">複習</a>
+        <a href="all-problems.html">題目</a>
+        <a href="settings.html">設定</a>
+      </nav>
+    </div>
+  </header>
 
-    <section class="cta-card" id="cta-card">
-      <div class="cta-stats">
-        <div>
-          <span class="cta-label">今日複習</span>
-          <strong class="cta-num" id="today-count">-</strong>
-        </div>
-        <div class="cta-divider"></div>
-        <div>
-          <span class="cta-label">錯題</span>
-          <strong class="cta-num cta-mistake" id="mistake-count">-</strong>
-        </div>
+  <main class="container">
+    <section class="panel welcome" id="welcome" hidden>
+      <div class="welcome-head">
+        <h1>歡迎使用 LeetCode Coach 👋</h1>
+        <p>用「先想 → 提示 → 解答 → 自評」的節奏練題，系統會依你的掌握程度安排複習時間。</p>
       </div>
-      <button id="start-review" class="btn-primary">▶ 開始複習</button>
-      <p class="cta-hint" id="cta-hint" hidden>太棒了 🎉 今天沒有要複習的題目</p>
+      <ol class="steps">
+        <li>
+          <span class="step-n">1</span>
+          <div><strong>打開任一 LeetCode 題目</strong>
+            <p>題目頁右下角會出現藍色的 Coach 按鈕（或按 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>），點開就是這題的中文教學。</p></div>
+        </li>
+        <li>
+          <span class="step-n">2</span>
+          <div><strong>先自己想，卡住再看</strong>
+            <p>依序打開「理解題目 → 提示 → 解答」。看得越少，代表你掌握得越好。</p></div>
+        </li>
+        <li>
+          <span class="step-n">3</span>
+          <div><strong>做完自評 1–5 分</strong>
+            <p>系統用間隔重複安排下次複習；到期的題目會顯示在工具列圖示和這個頁面。</p></div>
+        </li>
+      </ol>
+      <div class="btn-row">
+        <a class="btn btn-primary" id="welcome-start" href="https://leetcode.com/problemset/" target="_blank" rel="noopener noreferrer">去 LeetCode 練第一題</a>
+        <a class="btn" href="all-problems.html?view=new">瀏覽有教學的題目</a>
+        <button type="button" class="btn btn-ghost" id="welcome-dismiss">知道了</button>
+      </div>
     </section>
 
-    <section class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-label">累積</div>
-        <div class="stat-value" id="total-problems">-</div>
-        <div class="stat-sub">題</div>
+    <div class="dash-grid">
+      <section class="panel today" id="today" aria-live="polite">
+        <div class="skeleton-line wide"></div><div class="skeleton-line"></div>
+      </section>
+      <section class="panel daily" id="daily" aria-label="最新題目">
+        <div class="skeleton-line"></div><div class="skeleton-line wide"></div>
+      </section>
+    </div>
+
+    <section class="tiles" id="tiles" aria-label="學習統計"></section>
+
+    <section class="panel" id="activity">
+      <div class="panel-head">
+        <h2>練習紀錄</h2>
+        <span class="hint" id="heat-summary"></span>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">連續</div>
-        <div class="stat-value" id="streak">-</div>
-        <div class="stat-sub">天</div>
+      <div class="heatmap-wrap">
+        <div class="heatmap" id="heatmap" role="img"></div>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">本週</div>
-        <div class="stat-value" id="week-count">-</div>
-        <div class="stat-sub">題</div>
+      <div class="heat-legend" aria-hidden="true">
+        <span>少</span><i class="heat-0"></i><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i><i class="heat-4"></i><span>多</span>
       </div>
     </section>
 
-    <section class="section">
-      <h2>📈 過去 30 天</h2>
-      <div id="activity-heatmap" class="heatmap"></div>
+    <section class="panel" id="patterns">
+      <div class="panel-head">
+        <h2>Pattern 熟練度</h2>
+        <span class="hint">依每題最近一次評分計算</span>
+      </div>
+      <div id="pattern-list"></div>
     </section>
-
-    <section class="section">
-      <h2>🎯 Pattern 熟練度</h2>
-      <div id="pattern-bars" class="pattern-list"></div>
-      <p id="pattern-empty" class="empty-msg" hidden>還沒有評分資料,先在 LeetCode 練幾題!</p>
-    </section>
-
-    <nav class="footer-nav">
-      <a id="open-all-problems">📋 所有題目</a>
-      <a id="open-mistakes">⚠️ 錯題本</a>
-      <a id="open-settings">⚙️ 設定</a>
-    </nav>
   </main>
+
   <script type="module" src="dashboard.js"></script>
 </body>
 </html>

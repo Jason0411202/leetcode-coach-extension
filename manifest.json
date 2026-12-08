@@ -1,21 +1,24 @@
 {
   "manifest_version": 3,
   "name": "LeetCode Coach",
-  "version": "0.1.2",
-  "description": "在 LeetCode 上學習與複習,搭配五階評分與間隔複習系統",
+  "version": "0.2.0",
+  "description": "LeetCode 中文教學卡片＋間隔重複複習：先想、看提示、看解答，自評後自動安排複習。",
+  "minimum_chrome_version": "120",
   "permissions": ["storage", "alarms"],
-  "host_permissions": [
-    "https://leetcode.com/*",
-    "https://raw.githubusercontent.com/*"
-  ],
+  "host_permissions": ["https://raw.githubusercontent.com/*"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
   "action": {
     "default_title": "LeetCode Coach",
-    "default_popup": "src/dashboard/dashboard.html",
+    "default_popup": "src/dashboard/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
+  },
+  "options_ui": {
+    "page": "src/dashboard/settings.html",
+    "open_in_tab": true
   },
   "background": {
     "service_worker": "src/background.js",
@@ -23,18 +26,27 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://leetcode.com/problems/*"],
-      "js": ["src/content/injector.js"],
-      "css": ["src/content/injector.css"],
+      "matches": ["https://leetcode.com/*"],
+      "js": ["src/content/loader.js"],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["src/components/*", "src/lib/*"],
+      "resources": ["src/content/*", "src/components/*", "src/lib/*"],
       "matches": ["https://leetcode.com/*"]
     }
   ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+K" },
+      "description": "開啟 LeetCode Coach 視窗"
+    },
+    "toggle-panel": {
+      "suggested_key": { "default": "Alt+Shift+L" },
+      "description": "在 LeetCode 題目頁開關 Coach 面板"
+    }
+  },
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",

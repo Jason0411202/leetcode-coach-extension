@@ -2,55 +2,73 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
-  <title>所有題目 — LeetCode Coach</title>
-  <link rel="stylesheet" href="list-shared.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>題目 — LeetCode Coach</title>
+  <script src="theme-init.js"></script>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="all-problems.css">
 </head>
-<body>
-  <div class="page">
-    <header class="page-header">
-      <h1>📋 所有題目</h1>
-      <a class="back-link" id="back-link">← 回 dashboard</a>
-    </header>
+<body data-mode="page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v14H6.5A2.5 2.5 0 0 0 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H19v-5"/><path d="m9.5 7.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.3 1.3.4-2.6L5.7 10.3l2.6-.4z"/></svg>LeetCode Coach</a>
+      <nav class="nav" aria-label="主要頁面">
+        <a href="dashboard.html">總覽</a>
+        <a href="review-mode.html">複習</a>
+        <a href="all-problems.html" aria-current="page">題目</a>
+        <a href="settings.html">設定</a>
+      </nav>
+    </div>
+  </header>
 
-    <div class="controls">
-      <input type="text" class="search-input" id="search" placeholder="搜尋 slug…">
-      <select class="filter" id="filter-pattern">
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>題目</h1>
+        <p>你練過的題目，以及題庫中有中文教學的題目。</p>
+      </div>
+    </div>
+
+    <div class="segmented views" id="views" role="group" aria-label="檢視">
+      <button type="button" data-view="all" aria-pressed="false">全部 <span class="count" data-count="all"></span></button>
+      <button type="button" data-view="tracked" aria-pressed="false">已練習 <span class="count" data-count="tracked"></span></button>
+      <button type="button" data-view="due" aria-pressed="false">今天到期 <span class="count" data-count="due"></span></button>
+      <button type="button" data-view="mistakes" aria-pressed="false">錯題本 <span class="count" data-count="mistakes"></span></button>
+      <button type="button" data-view="new" aria-pressed="false">未練習 <span class="count" data-count="new"></span></button>
+    </div>
+
+    <div class="toolbar">
+      <input type="search" id="search" placeholder="搜尋題名、題號或代號…" aria-label="搜尋題目" autocomplete="off">
+      <select id="difficulty" aria-label="難度">
+        <option value="">全部難度</option>
+        <option value="easy">Easy</option>
+        <option value="medium">Medium</option>
+        <option value="hard">Hard</option>
+      </select>
+      <select id="pattern" aria-label="Pattern">
         <option value="">全部 pattern</option>
       </select>
-      <select class="filter" id="filter-status">
-        <option value="">全部狀態</option>
-        <option value="overdue">逾期</option>
-        <option value="today">今日</option>
-        <option value="future">未來</option>
-        <option value="mistake">錯題</option>
+      <select id="sort" aria-label="排序">
+        <option value="next">依下次複習</option>
+        <option value="recent">最近練習</option>
+        <option value="score">最後評分（低→高）</option>
+        <option value="count">練習次數（多→少）</option>
+        <option value="id">題號</option>
+        <option value="added">最新加入題庫</option>
       </select>
-      <select class="filter" id="sort">
-        <option value="next_review">依複習日</option>
-        <option value="last_score">依最後評分</option>
-        <option value="first_seen">依加入日</option>
-        <option value="rating_count">依練習次數</option>
-      </select>
+      <label class="check"><span class="switch"><input type="checkbox" id="show-patterns"><span></span></span>顯示 pattern</label>
     </div>
 
-    <table class="problem-table" id="table">
-      <thead>
-        <tr>
-          <th>Slug</th>
-          <th>Patterns</th>
-          <th>最後評分</th>
-          <th>下次複習</th>
-          <th>練習次數</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody id="tbody"></tbody>
-    </table>
-
-    <div class="empty" id="empty" hidden>
-      <div class="art">📚</div>
-      <p>還沒有題目。先在 LeetCode 上開個題目試試!</p>
+    <div class="list-head">
+      <span id="result-count" class="muted" aria-live="polite"></span>
+      <a class="btn btn-primary btn-sm" id="review-these" href="#" hidden></a>
     </div>
-  </div>
+
+    <p class="notice" id="manifest-notice" hidden></p>
+    <ul class="plist" id="list" aria-label="題目列表"></ul>
+    <div class="more" id="more" hidden><button type="button" class="btn" id="more-btn"></button></div>
+    <div class="empty" id="empty" hidden></div>
+  </main>
 
   <script type="module" src="all-problems.js"></script>
 </body>

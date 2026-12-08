@@ -1,18 +1,24 @@
 {
   "name": "leetcode-coach-extension",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Chrome extension for LeetCode learning & spaced repetition (Manifest V3, vanilla JS).",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jason0411202/leetcode-coach-extension.git"
+  },
   "scripts": {
-    "test": "node --test test/scheduler.test.mjs test/auto-score.test.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check": "node scripts/check.mjs",
     "build": "node scripts/build.mjs",
     "build:no-zip": "node scripts/build.mjs --no-zip",
+    "dev": "node scripts/dev-server.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   }
 }

@@ -2,6 +2,71 @@
 
 All notable changes to LeetCode Coach Extension will be documented in this file.
 
+## [0.2.0] — Unreleased
+
+A rewrite of the whole extension, focused on a calmer practice flow and on correctness. Existing progress is migrated automatically on update (storage schema v1 → v2).
+
+### Changed
+- **New panel on problem pages.** The card now runs in the content script's isolated world, rendered in a Shadow DOM, instead of a `<script>` injected into LeetCode's page. The panel can be dragged by its header and resized from any edge or corner. It remembers its position and size, follows LeetCode's light/dark theme, and follows LeetCode's in-app navigation between problems. The launcher can be dragged up and down, and shows whether the problem is scheduled or due today.
+- **Redesigned review card.** A "think first" start screen, then 理解題目 / 提示 / 解答 tabs. Before the first hint and the solution, the card asks you to confirm inside the card instead of in a native `confirm()` dialog; this can be turned off. Hints are shown one at a time with previous/next. Each of the five scores is described and shows the interval it would schedule. After you submit, the card shows the next review date and offers undo. The card shows a friendly state when there is no tutorial, when loading fails, or when the extension was updated.
+- **Rebuilt pages, sharing one light/dark theme:**
+  - **Overview:** today's review, a suggested new problem, streak and stats, an activity heatmap, and pattern proficiency.
+  - **Toolbar popup:** a compact version of the overview.
+  - **Review sessions:** today, mistakes, review ahead, or a hand-picked list, with a summary at the end.
+  - **Problem list:** includes untried problems from the content repo, with filters, sorting, and state kept in the URL.
+  - **Settings:** changes save automatically.
+- The separate mistakes page is now a view of the problem list (`all-problems.html?view=mistakes`).
+- **The daily review cap is now per day.** Reviews already done today count toward it; first attempts at new problems do not. When the cap is used up, the overview says how many problems are still due and offers to keep going.
+
+### Added
+- **Keyboard shortcuts:**
+  - `Alt+Shift+L` toggles the panel and `Alt+Shift+K` opens the popup.
+  - Inside the card: `E`/`H`/`A` open the tabs, `←`/`→` move between hints, `1`–`5` pick a score, `Enter` submits, `Z` undoes and `S` skips.
+- **Undo** for the last rating. It never discards a rating saved afterwards in another tab.
+- **Rating problems without a tutorial.** Problems the content repo does not cover yet can still be rated and scheduled.
+- **New settings:**
+  - Theme, launcher visibility, confirm-before-reveal, and hiding pattern tags.
+  - A content source can be tested before it is applied. It accepts `owner/repo`, GitHub URLs or raw URLs, and asks for host permission only when needed.
+  - Clear the content cache.
+  - Import a backup by merging or replacing.
+  - Clear all progress.
+- **Options page and first-run help.** An Options entry (right-click the toolbar icon) and a short welcome guide on first install.
+- **Developer tooling:**
+  - `npm run check`: manifest, syntax, page references, import paths, and MV3 CSP rules.
+  - `npm run dev`: a local server for the card playground and the browser tests.
+  - Browser tests for the HTML sanitizer.
+  - 82 unit tests, up from 23.
+
+### Fixed
+- Dates used UTC, so in Taiwan the day changed at 08:00 instead of midnight. Dates are now local.
+- A first 5 (熟練) was scheduled 8 days out, the interval for a 4, instead of 21.
+- Mistakes came back in the same day's queue after being reviewed. A problem rated today is no longer due again until tomorrow.
+- When more problems were due than the daily cap, a random subset was chosen. The most urgent are now kept: mistakes first, then the most overdue.
+- The panel did not appear when you reached a problem through LeetCode's in-app navigation, for example from the problem list, because the content script only matched `/problems/*` page loads.
+- Clicking the 提示 tab again skipped ahead to the next unseen hint. This revealed more than you asked for and lowered the auto-estimated score.
+- After the extension was updated or reloaded, open LeetCode tabs failed silently. They now say to reload the page.
+- The "auto-score" setting had no effect.
+- The content cache was not keyed by content source, so switching sources kept serving the old content for up to a day. A problem that was missing stayed "missing" for 24 hours after it was added; it now rechecks after 30 minutes.
+- Submitting a rating fetched the problem's metadata again.
+- Importing a backup replaced all progress without validating the records. Imports are now validated and can be merged. A backup's content source is applied only if this browser already has access to it.
+- Rating a problem twice on the same day, for example on LeetCode and again in review mode, counted as two days. The interval doubled again, and two quick low scores made the problem a mistake. Only the day's last rating counts now.
+- Content requests had no timeout, so a stalled connection left the card loading indefinitely. They now give up after 12 seconds and fall back to the cached copy when there is one.
+- Navigation fixes:
+  - The "back" links used `history.back()`, which did nothing in a freshly opened tab.
+  - 「複習所有錯題」 started the regular daily queue instead of the mistakes.
+  - The 「本週」 tile counted ratings from the last seven days but was labelled as problems this week.
+- Skipping during the short delay after a submit in review mode could skip an extra problem.
+- The toolbar badge could stay up to an hour stale after midnight and ignored changes to the daily cap.
+- Release workflow: the rolling `main-snapshot` prerelease kept old assets and an old commit. Release zips are now byte-for-byte reproducible.
+
+### Security
+- Tutorial HTML is sanitised with an allowlist before it is displayed. Scripts, event handlers, `javascript:` URLs, remote resources and unscoped styles are removed, and `<style>` blocks are confined to the content area.
+- The extension no longer runs code in LeetCode's page context. Storage writes go through the service worker, which only accepts messages from the extension itself.
+
+### Removed
+- `src/content/injector.js` and `injector.css` (replaced by `src/content/`), `mistakes.html`/`mistakes.js`, and `list-shared.css`.
+- The unused storage keys `behavior_log_pending`, `stats_cache` and the old `cache_*` entries are deleted on update.
+
 ## [0.1.2] — 2026-04-26
 
 ### Fixed

@@ -1,75 +1,170 @@
 /**
- * Fetch problem JSON and manifest.json from the content repo.
- * Light caching in chrome.storage.local with 24h TTL.
+ * Fetch problem JSON and manifest.json from the content repo, with a bounded
+ * cache in chrome.storage.local.
+ *
+ * Cache policy:
+ *   - problem content: 24 h. The content repo documents this TTL as a safety
+ *     net — a bad auto-generated push reaches most users only after it has had
+ *     a day to be reverted — so keep the two repos in step if you change it.
+ *   - "not found" results: 30 min, so that today's new problem shows up soon
+ *     after the content repo publishes it.
+ *   - manifest: 1 h.
+ *   - on network errors a stale copy is served when one exists.
+ *   - at most MAX_CACHED_PROBLEMS entries; the oldest are evicted.
+ * Entries are keyed by a hash of the repo URL, so switching repos never
+ * serves the old repo's content.
+ *
+ * Runs in the service worker and extension pages (both have host access).
+ * Content scripts ask the service worker instead (see background.js).
  */
+import { getKey, setKeys, removeKeys, storageArea, withLock } from './chrome-storage.js';
+import { isPlainObject, isValidSlug } from './util.js';
 
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+export const PROBLEM_TTL_MS = 24 * 60 * 60 * 1000;
+export const MISSING_TTL_MS = 30 * 60 * 1000;
+export const MANIFEST_TTL_MS = 60 * 60 * 1000;
+export const MAX_CACHED_PROBLEMS = 80;
+/** A stalled request must not leave the card loading forever. */
+export const FETCH_TIMEOUT_MS = 12 * 1000;
 
-function localApi() {
-  return chrome.storage.local;
+const PREFIX = 'cc:';
+const INDEX_KEY = 'cc:index';
+const CACHE_LOCK = 'leetcode-coach:content-cache';
+
+export class ContentFetchError extends Error {
+  constructor(kind, detail) {
+    const messages = {
+      network: '無法連線到內容來源，請檢查網路連線',
+      timeout: '內容來源太久沒有回應，請稍後再試',
+      http: `內容來源回應錯誤（HTTP ${detail}）`,
+      parse: '內容格式錯誤，無法解析',
+      invalid: '內容缺少必要欄位'
+    };
+    super(messages[kind] || '無法載入內容');
+    this.name = 'ContentFetchError';
+    this.code = `content-${kind}`;
+    this.detail = detail;
+  }
 }
 
-async function getCached(key) {
-  const obj = await localApi().get(key);
-  return obj[key];
+/** Short stable id for a repo URL (djb2). */
+export function repoId(url) {
+  let h = 5381;
+  for (const ch of String(url).replace(/\/+$/, '')) h = ((h * 33) ^ ch.codePointAt(0)) >>> 0;
+  return h.toString(36);
 }
 
-async function setCached(key, value) {
-  await localApi().set({ [key]: value });
+export function joinUrl(base, path) {
+  return `${String(base).replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+}
+
+export function isValidProblem(data) {
+  return isPlainObject(data) &&
+    isPlainObject(data.metadata) &&
+    typeof data.explanation_html === 'string' &&
+    Array.isArray(data.hints_html) &&
+    data.hints_html.every(h => typeof h === 'string') &&
+    typeof data.solution_html === 'string';
+}
+
+export function isValidManifest(data) {
+  return isPlainObject(data) && Array.isArray(data.problems);
+}
+
+async function writeCache(key, data) {
+  await withLock(async () => {
+    const now = Date.now();
+    const index = { ...((await getKey(INDEX_KEY)) || {}), [key]: now };
+    const entries = Object.entries(index).sort((a, b) => b[1] - a[1]);
+    const evicted = entries.slice(MAX_CACHED_PROBLEMS).map(([k]) => k);
+    for (const k of evicted) delete index[k];
+    await setKeys({ [key]: { data, fetched_at: now }, [INDEX_KEY]: index });
+    await removeKeys(evicted);
+  }, CACHE_LOCK);
+}
+
+async function request(url, fetchImpl) {
+  try {
+    return await fetchImpl(url, { cache: 'no-cache', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+  } catch (err) {
+    throw new ContentFetchError(err?.name === 'TimeoutError' ? 'timeout' : 'network', err?.message);
+  }
 }
 
 /**
  * @param {string} slug
- * @param {string} repoUrl  base raw URL, e.g. https://raw.githubusercontent.com/USER/repo/main
- * @returns {Promise<object|null>}  null when 404, throws on other errors
+ * @param {string} repoUrl  base URL, e.g. https://raw.githubusercontent.com/USER/repo/main
+ * @param {{force?: boolean, fetchImpl?: typeof fetch}} [options]
+ * @returns {Promise<{problem: object|null, missing: boolean, source: 'cache'|'network'|'stale'}>}
  */
-export async function fetchProblem(slug, repoUrl) {
-  const key = `cache_problem_${slug}`;
-  const cached = await getCached(key);
-  if (cached && Date.now() - cached.fetched_at < CACHE_TTL_MS) {
-    return cached.data;
+export async function fetchProblem(slug, repoUrl, { force = false, fetchImpl = globalThis.fetch } = {}) {
+  if (!isValidSlug(slug)) throw new Error(`Invalid problem slug: ${slug}`);
+  const key = `${PREFIX}p:${repoId(repoUrl)}:${slug}`;
+  const cached = await getKey(key);
+  const age = cached ? Date.now() - cached.fetched_at : Infinity;
+  if (!force && cached && age < (cached.data ? PROBLEM_TTL_MS : MISSING_TTL_MS)) {
+    return { problem: cached.data, missing: !cached.data, source: 'cache' };
   }
-  const url = `${repoUrl.replace(/\/$/, '')}/problems/${slug}.json`;
+  const stale = cached?.data ? { problem: cached.data, missing: false, source: 'stale' } : null;
+
   let res;
   try {
-    res = await fetch(url, { cache: 'no-cache' });
-  } catch (e) {
-    if (cached) return cached.data;
-    throw e;
+    res = await request(joinUrl(repoUrl, `problems/${slug}.json`), fetchImpl);
+  } catch (err) {
+    if (stale) return stale;
+    throw err;
   }
   if (res.status === 404) {
-    await setCached(key, { data: null, fetched_at: Date.now() });
-    return null;
+    await writeCache(key, null);
+    return { problem: null, missing: true, source: 'network' };
   }
   if (!res.ok) {
-    if (cached) return cached.data;
-    throw new Error(`Fetch failed: ${res.status}`);
+    if (stale) return stale;
+    throw new ContentFetchError('http', res.status);
   }
-  const data = await res.json();
-  await setCached(key, { data, fetched_at: Date.now() });
-  return data;
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    if (stale) return stale;
+    throw new ContentFetchError('parse');
+  }
+  if (!isValidProblem(data)) {
+    if (stale) return stale;
+    throw new ContentFetchError('invalid');
+  }
+  await writeCache(key, data);
+  return { problem: data, missing: false, source: 'network' };
 }
 
-export async function fetchManifest(repoUrl) {
-  const key = 'cache_manifest';
-  const cached = await getCached(key);
-  if (cached && Date.now() - cached.fetched_at < CACHE_TTL_MS) {
-    return cached.data;
+/**
+ * @returns {Promise<{schema_version?:number, updated_at?:string, problems: Array<object>}>}
+ */
+export async function fetchManifest(repoUrl, { force = false, fetchImpl = globalThis.fetch } = {}) {
+  const key = `${PREFIX}m:${repoId(repoUrl)}`;
+  const cached = await getKey(key);
+  if (!force && cached?.data && Date.now() - cached.fetched_at < MANIFEST_TTL_MS) return cached.data;
+
+  try {
+    const res = await request(joinUrl(repoUrl, 'manifest.json'), fetchImpl);
+    if (!res.ok) throw new ContentFetchError('http', res.status);
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      throw new ContentFetchError('parse');
+    }
+    if (!isValidManifest(data)) throw new ContentFetchError('invalid');
+    await setKeys({ [key]: { data, fetched_at: Date.now() } });
+    return data;
+  } catch (err) {
+    if (cached?.data) return cached.data;
+    throw err;
   }
-  const url = `${repoUrl.replace(/\/$/, '')}/manifest.json`;
-  const res = await fetch(url, { cache: 'no-cache' });
-  if (!res.ok) {
-    if (cached) return cached.data;
-    throw new Error(`Manifest fetch failed: ${res.status}`);
-  }
-  const data = await res.json();
-  await setCached(key, { data, fetched_at: Date.now() });
-  return data;
 }
 
-/** Force-clear caches (used by Settings → "Refresh content"). */
+/** Drop every cached content entry (Settings → 清除內容快取). */
 export async function clearContentCache() {
-  const all = await localApi().get(null);
-  const keys = Object.keys(all).filter(k => k.startsWith('cache_'));
-  if (keys.length) await localApi().remove(keys);
+  const all = (await storageArea().get(null)) || {};
+  await removeKeys(Object.keys(all).filter(k => k.startsWith(PREFIX) || k.startsWith('cache_')));
 }

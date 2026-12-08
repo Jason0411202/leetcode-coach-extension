@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>sanitize.js — browser tests</title>
+  <style>
+    body { font: 13px/1.5 ui-monospace, Consolas, monospace; margin: 24px; }
+    .pass { color: #1a7f37; }
+    .fail { color: #cf222e; font-weight: 700; }
+    #result { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <!-- Needs a real DOM. Run `npm run dev` and open /test/sanitize-browser.html -->
+  <div id="result">running…</div>
+  <ol id="cases"></ol>
+  <script type="module" src="sanitize-browser.js"></script>
+</body>
+</html>

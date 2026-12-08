@@ -2,155 +2,156 @@
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>設定 — LeetCode Coach</title>
-  <link rel="stylesheet" href="list-shared.css">
-  <style>
-    .settings-section {
-      background: var(--lc-surface);
-      border: 1px solid var(--lc-border);
-      border-radius: 10px;
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-    .settings-section h2 {
-      margin: 0 0 16px;
-      font-size: 16px;
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      margin-bottom: 16px;
-    }
-    .field label {
-      font-weight: 600;
-      font-size: 13px;
-    }
-    .field .help {
-      font-size: 12px;
-      color: var(--lc-muted);
-    }
-    .field input[type="text"], .field input[type="number"] {
-      padding: 8px 12px;
-      border: 1px solid var(--lc-border);
-      border-radius: 8px;
-      background: var(--lc-bg);
-      color: var(--lc-text);
-      font-size: 13px;
-      font-family: monospace;
-    }
-    .field-toggle {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .save-bar {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .save-bar .btn-primary {
-      padding: 10px 20px;
-      background: var(--lc-primary);
-      color: white;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 700;
-    }
-    .toast {
-      position: fixed;
-      top: 24px;
-      right: 24px;
-      background: var(--lc-success);
-      color: white;
-      padding: 10px 16px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .danger-zone {
-      border-color: var(--lc-danger);
-      background: rgba(248, 81, 73, 0.05);
-    }
-    .danger-zone h2 { color: var(--lc-danger); }
-    .btn-danger {
-      padding: 8px 14px;
-      background: transparent;
-      color: var(--lc-danger);
-      border: 1px solid var(--lc-danger);
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .btn-danger:hover { background: var(--lc-danger); color: white; }
-  </style>
+  <script src="theme-init.js"></script>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="settings.css">
 </head>
-<body>
-  <div class="page">
-    <header class="page-header">
-      <h1>⚙️ 設定</h1>
-      <a class="back-link" id="back-link">← 回 dashboard</a>
-    </header>
-
-    <section class="settings-section">
-      <h2>📚 內容來源</h2>
-      <div class="field">
-        <label for="content-repo-url">內容 repo raw URL</label>
-        <input type="text" id="content-repo-url"
-               placeholder="https://raw.githubusercontent.com/Jason0411202/leetcode-coach-content/main">
-        <p class="help">extension 從這個 URL 抓題目 JSON。改成你 fork 的私人題庫,可以放自訂題目。</p>
-      </div>
-      <div class="field">
-        <label for="github-repo-issues">回報 issue 用的 GitHub repo</label>
-        <input type="text" id="github-repo-issues" placeholder="Jason0411202/leetcode-coach-content">
-        <p class="help">點「回報內容問題」會打開這個 repo 的 New Issue 頁面。</p>
-      </div>
-      <div class="save-bar">
-        <button class="btn" id="refresh-content">🔄 立即重新抓題庫</button>
-      </div>
-    </section>
-
-    <section class="settings-section">
-      <h2>📅 複習行為</h2>
-      <div class="field">
-        <label for="daily-cap">每日複習上限</label>
-        <input type="number" id="daily-cap" min="1" max="100" step="1">
-        <p class="help">每日佇列最多包含這麼多題(預設 20)。</p>
-      </div>
-      <div class="field-toggle">
-        <input type="checkbox" id="auto-score">
-        <label for="auto-score">啟用自動評分推估</label>
-      </div>
-      <p class="help" style="margin: 4px 0 0 26px;">
-        當你不手動評分時,根據看了哪些內容自動推估分數。
-      </p>
-    </section>
-
-    <section class="settings-section">
-      <h2>💾 資料管理</h2>
-      <div class="save-bar">
-        <button class="btn" id="export-btn">📤 匯出 JSON 備份</button>
-        <button class="btn" id="import-btn">📥 從 JSON 還原</button>
-        <input type="file" id="import-file" accept=".json" hidden>
-      </div>
-    </section>
-
-    <section class="settings-section danger-zone">
-      <h2>⚠️ 危險區</h2>
-      <p class="help" style="margin-bottom: 12px;">
-        以下動作不可復原。匯出備份後再操作會比較安心。
-      </p>
-      <button class="btn-danger" id="clear-all">清空所有複習資料</button>
-    </section>
-
-    <div class="save-bar" style="position: sticky; bottom: 0; background: var(--lc-bg); padding: 12px 0; border-top: 1px solid var(--lc-border);">
-      <button class="btn-primary" id="save-btn">💾 儲存設定</button>
+<body data-mode="page">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="dashboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v14H6.5A2.5 2.5 0 0 0 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H19v-5"/><path d="m9.5 7.5 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.3 1.3.4-2.6L5.7 10.3l2.6-.4z"/></svg>LeetCode Coach</a>
+      <nav class="nav" aria-label="主要頁面">
+        <a href="dashboard.html">總覽</a>
+        <a href="review-mode.html">複習</a>
+        <a href="all-problems.html">題目</a>
+        <a href="settings.html" aria-current="page">設定</a>
+      </nav>
     </div>
-  </div>
+  </header>
 
-  <div class="toast" id="toast" style="display:none;"></div>
+  <main class="container narrow">
+    <div class="page-head">
+      <div>
+        <h1>設定</h1>
+        <p>變更會自動儲存。</p>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="sec-practice">
+      <h2 id="sec-practice">練習與複習</h2>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="daily-cap">每日複習上限</label>
+          <p>每天最多複習幾題（第一次練的新題不算）；到期的題目太多時，先排錯題和逾期最久的，其餘明天再排。</p>
+        </div>
+        <div class="setting-control">
+          <input type="number" id="daily-cap" min="1" max="200" step="1" inputmode="numeric"> <span class="muted">題</span>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="auto-score">自動推估分數</label>
+          <p>沒選分數就送出時，依你看過的內容推估（複習間隔打 7 折）。關閉後必須手動評 1–5 分。</p>
+        </div>
+        <div class="setting-control"><label class="switch"><input type="checkbox" id="auto-score" data-bool="auto_score_enabled"><span></span></label></div>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="confirm-reveal">看提示、解答前先確認</label>
+          <p>避免手滑點開而被劇透。</p>
+        </div>
+        <div class="setting-control"><label class="switch"><input type="checkbox" id="confirm-reveal" data-bool="confirm_reveal"><span></span></label></div>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="hide-patterns">預設隱藏 pattern 標籤</label>
+          <p>題目用到的演算法類型可能直接透露解法；隱藏時仍可隨時點開。</p>
+        </div>
+        <div class="setting-control"><label class="switch"><input type="checkbox" id="hide-patterns" data-bool="hide_patterns"><span></span></label></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="sec-look">
+      <h2 id="sec-look">外觀與操作</h2>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="theme">主題</label>
+          <p>「自動」在 LeetCode 上跟隨 LeetCode 的深淺色，在其他頁面跟隨系統。</p>
+        </div>
+        <div class="setting-control">
+          <select id="theme">
+            <option value="auto">自動</option>
+            <option value="light">淺色</option>
+            <option value="dark">深色</option>
+          </select>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <label for="show-launcher">在 LeetCode 題目頁顯示 Coach 按鈕</label>
+          <p>關閉後仍可用快捷鍵開關面板。按鈕可以上下拖曳換位置。</p>
+        </div>
+        <div class="setting-control"><label class="switch"><input type="checkbox" id="show-launcher" data-bool="show_launcher"><span></span></label></div>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <span class="label">快捷鍵</span>
+          <ul class="shortcuts" id="shortcuts"></ul>
+        </div>
+        <div class="setting-control"><button type="button" class="btn" id="edit-shortcuts">自訂快捷鍵</button></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="sec-content">
+      <h2 id="sec-content">內容來源</h2>
+      <div class="setting stacked">
+        <label for="content-url">題庫網址</label>
+        <p>可填 GitHub repo（如 <code>owner/repo</code>、<code>https://github.com/owner/repo</code>）或 raw 網址。改用自己 fork 的題庫就能放自訂內容。</p>
+        <div class="url-row">
+          <input type="url" id="content-url" spellcheck="false" autocomplete="off">
+          <button type="button" class="btn" id="test-url">測試</button>
+          <button type="button" class="btn btn-primary" id="apply-url" disabled>套用</button>
+        </div>
+        <p class="status" id="url-status" aria-live="polite"></p>
+        <p class="muted small current">目前使用：<code id="current-url"></code><button type="button" class="link-btn" id="reset-url" hidden>恢復預設</button></p>
+      </div>
+      <div class="setting stacked">
+        <label for="issue-repo">回報問題的 GitHub repo</label>
+        <p>卡片上的「回報內容問題」會開到這個 repo 的 New Issue 頁面。</p>
+        <div class="url-row">
+          <input type="text" id="issue-repo" placeholder="owner/repo" spellcheck="false" autocomplete="off">
+          <button type="button" class="btn" id="save-issue">儲存</button>
+        </div>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <span class="label">內容快取</span>
+          <p>教學內容會快取 24 小時以加快載入。題庫剛更新、想立刻看到新內容時再清除。</p>
+        </div>
+        <div class="setting-control"><button type="button" class="btn" id="clear-cache">清除快取</button></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="sec-data">
+      <h2 id="sec-data">資料與備份</h2>
+      <p class="muted section-note">練習紀錄只存在這個瀏覽器中，不會上傳到任何地方。換電腦或重灌前記得匯出備份。<span id="data-summary"></span></p>
+      <div class="btn-row">
+        <button type="button" class="btn" id="export">匯出備份</button>
+        <button type="button" class="btn" id="import">匯入備份…</button>
+        <input type="file" id="import-file" accept="application/json,.json" hidden>
+      </div>
+      <div class="danger-zone">
+        <div>
+          <strong>清除所有練習紀錄</strong>
+          <p>刪除全部評分與複習排程（設定會保留），無法復原，建議先匯出備份。</p>
+        </div>
+        <button type="button" class="btn btn-danger" id="clear-data">清除紀錄…</button>
+      </div>
+    </section>
+
+    <section class="panel about" aria-labelledby="sec-about">
+      <h2 id="sec-about">關於</h2>
+      <p>LeetCode Coach <span id="version"></span> · 開放原始碼（MIT）</p>
+      <p class="muted">
+        <a href="https://github.com/Jason0411202/leetcode-coach-extension" target="_blank" rel="noopener noreferrer">擴充功能原始碼</a> ·
+        <a href="https://github.com/Jason0411202/leetcode-coach-content" target="_blank" rel="noopener noreferrer">教學內容庫</a> ·
+        <a href="https://github.com/Jason0411202/leetcode-coach-extension/issues" target="_blank" rel="noopener noreferrer">回報問題</a>
+      </p>
+      <p class="muted small">隱私：不收集任何個人資料，也沒有分析追蹤；唯一的網路連線是向題庫網址下載教學內容。</p>
+    </section>
+  </main>
 
   <script type="module" src="settings.js"></script>
 </body>
